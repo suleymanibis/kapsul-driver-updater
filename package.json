@@ -1,0 +1,107 @@
+{
+  "name": "kapsul-driver-updater",
+  "version": "0.0.1",
+  "license": "MIT",
+  "author": "Suleyman Ibis",
+  "description": "Kapsül: Driver Updater — Windows donanım sürücü tarayıcı, resmi güncelleme motoru, yedekleme ve geri yükleme merkezi",
+  "main": "dist-electron/electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
+    "dev:vite": "vite",
+    "dev:electron": "tsc -p tsconfig.electron.json && wait-on http://localhost:5174 && cross-env VITE_DEV_SERVER_URL=http://localhost:5174 electron .",
+    "build": "tsc -p tsconfig.electron.json && vite build",
+    "start": "npm run build && electron .",
+    "icons": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-icons.ps1",
+    "dist:exe": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win",
+    "dist:msix": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win appx --x64 --publish never",
+    "dist:all": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win portable nsis appx --x64 --publish never",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit"
+  },
+  "build": {
+    "appId": "com.kapsul.driver-updater",
+    "productName": "Kapsul Driver Updater",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "requestedExecutionLevel": "asInvoker",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Kapsul-Driver-Updater-${version}-Portable.exe"
+    },
+    "nsis": {
+      "artifactName": "Kapsul-Driver-Updater-Setup-${version}.exe",
+      "oneClick": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "appx": {
+      "applicationId": "KapsulDriverUpdater",
+      "identityName": "SuleymanIbis.KapslDriverUpdater",
+      "publisher": "CN=05ADAFF0-D3E1-4A6B-8530-E6143C840426",
+      "publisherDisplayName": "Suleyman Ibis",
+      "displayName": "Kapsül: Driver Updater",
+      "backgroundColor": "#070708",
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0",
+      "customManifestPath": "build/appx/appxmanifest.xml",
+      "languages": [
+        "tr-TR",
+        "en-US"
+      ],
+      "showNameOnTiles": false,
+      "artifactName": "Kapsul-Driver-Updater-${version}-Store.appx"
+    }
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.8.3",
+    "vite": "^6.4.6",
+    "vitest": "^3.1.2",
+    "wait-on": "^8.0.3"
+  }
+}
