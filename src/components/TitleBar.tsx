@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowUpCircle,
+  CheckCircle2,
   Copy,
   Minus,
   Moon,
+  RefreshCw,
   Search,
   Shield,
   ShieldCheck,
@@ -11,7 +14,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import type { ActiveTab, AppTheme } from '@shared/types';
+import type { ActiveTab, AppTheme, UpdateState } from '@shared/types';
 import { useI18n } from '../i18n';
 
 interface TitleBarProps {
@@ -22,6 +25,8 @@ interface TitleBarProps {
   onToggleTheme: (next: AppTheme) => void;
   isAdmin: boolean | null;
   onRestartAdmin: () => void;
+  updateState?: UpdateState | null;
+  onOpenUpdateModal?: () => void;
 }
 
 export function TitleBar({
@@ -32,6 +37,8 @@ export function TitleBar({
   onToggleTheme,
   isAdmin,
   onRestartAdmin,
+  updateState,
+  onOpenUpdateModal,
 }: TitleBarProps) {
   const { lang, setLang, t } = useI18n();
   const [isMaximized, setIsMaximized] = useState(false);
@@ -114,6 +121,32 @@ export function TitleBar({
       </button>
 
       <div className="titlebar-right">
+        {updateState?.release &&
+          (updateState.status === 'downloading' ||
+            updateState.status === 'downloaded' ||
+            updateState.status === 'installing' ||
+            (updateState.status === 'available' &&
+              updateState.skippedVersion !== updateState.release.version)) && (
+            <button
+              type="button"
+              className={`update-title-pill ${updateState.status === 'downloaded' ? 'ready' : ''}`}
+              onClick={onOpenUpdateModal}
+            >
+              {updateState.status === 'downloaded' ? (
+                <CheckCircle2 size={13} />
+              ) : updateState.status === 'downloading' || updateState.status === 'installing' ? (
+                <RefreshCw size={12} className="spin" />
+              ) : (
+                <ArrowUpCircle size={13} />
+              )}
+              <span>
+                {updateState.status === 'downloading'
+                  ? `${updateState.percent}%`
+                  : `v${updateState.release.version}`}
+              </span>
+            </button>
+          )}
+
         {isAdmin !== null && (
           <button
             type="button"

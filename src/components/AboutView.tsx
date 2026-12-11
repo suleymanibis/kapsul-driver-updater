@@ -1,12 +1,22 @@
-import { ExternalLink, ShieldCheck, Wrench } from 'lucide-react';
+import { ExternalLink, RefreshCw, ShieldCheck, Wrench } from 'lucide-react';
+import type { UpdateState } from '@shared/types';
 import { useI18n } from '../i18n';
 
 interface AboutViewProps {
+  updateState: UpdateState | null;
+  onCheckAppUpdate: () => void;
+  onOpenUpdateModal: () => void;
   onOpenExternal: (url: string) => void;
   onOpenTool: (tool: 'devmgmt' | 'windowsupdate' | 'rstrui') => void;
 }
 
-export function AboutView({ onOpenExternal, onOpenTool }: AboutViewProps) {
+export function AboutView({
+  updateState,
+  onCheckAppUpdate,
+  onOpenUpdateModal,
+  onOpenExternal,
+  onOpenTool,
+}: AboutViewProps) {
   const { lang, t } = useI18n();
   const isEn = lang === 'en';
 
@@ -51,6 +61,18 @@ export function AboutView({ onOpenExternal, onOpenTool }: AboutViewProps) {
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            disabled={updateState?.status === 'checking'}
+            onClick={() => {
+              onCheckAppUpdate();
+              onOpenUpdateModal();
+            }}
+          >
+            <RefreshCw size={13} className={updateState?.status === 'checking' ? 'spin' : ''} />
+            <span>{isEn ? 'Check Updates' : 'Güncelleme Kontrol Et'}</span>
+          </button>
           <button
             type="button"
             className="btn btn-sm"

@@ -10,6 +10,7 @@ import type {
   RestorePointInfo,
   SystemHardwareSummary,
   TelemetrySnapshot,
+  UpdateState,
 } from '../shared/types';
 
 export interface KapsulDriverApi {
@@ -64,6 +65,15 @@ export interface KapsulDriverApi {
   };
   shell: {
     openExternal: (url: string) => Promise<boolean>;
+  };
+  updater: {
+    getState: () => Promise<UpdateState>;
+    check: (opts?: { silent?: boolean }) => Promise<UpdateState>;
+    download: () => Promise<UpdateState>;
+    cancelDownload: () => Promise<UpdateState>;
+    install: () => Promise<{ ok: boolean; error?: string }>;
+    skipVersion: (version: string | null) => Promise<UpdateState>;
+    onStateChange: (cb: (state: UpdateState) => void) => () => void;
   };
   onProgress: (cb: (progress: OperationProgress) => void) => () => void;
 }
@@ -120,6 +130,19 @@ const api: KapsulDriverApi = {
   },
   shell: {
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
+  },
+  updater: {
+    getState: () => ipcRenderer.invoke('updater:getState'),
+    check: (opts) => ipcRenderer.invoke('updater:check', opts),
+    download: () => ipcRenderer.invoke('updater:download'),
+    cancelDownload: () => ipcRenderer.invoke('updater:cancelDownload'),
+    install: () => ipcRenderer.invoke('updater:install'),
+    skipVersion: (version) => ipcRenderer.invoke('updater:skipVersion', version),
+    onStateChange: (cb) => {
+      const listener = (_ev: unknown, state: UpdateState) => cb(state);
+      ipcRenderer.on('updater:stateChange', listener);
+      return () => ipcRenderer.removeListener('updater:stateChange', listener);
+    },
   },
   onProgress: (cb) => {
     const listener = (_ev: unknown, progress: OperationProgress) => cb(progress);

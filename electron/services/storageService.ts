@@ -15,6 +15,8 @@ export function getDefaultSettings(userDataPath: string): AppSettings {
     ignoredUpdateIds: [],
     scanOnLaunch: true,
     checkUpdatesFrequency: 'manual',
+    autoCheckAppUpdates: true,
+    skippedUpdateVersion: null,
   };
 }
 

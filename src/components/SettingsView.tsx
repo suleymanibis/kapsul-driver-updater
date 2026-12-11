@@ -1,13 +1,16 @@
-import { FolderOpen, Shield } from 'lucide-react';
-import type { AppSettings } from '@shared/types';
+import { FolderOpen, RefreshCw, Shield } from 'lucide-react';
+import type { AppSettings, UpdateState } from '@shared/types';
 import { useI18n } from '../i18n';
 
 interface SettingsViewProps {
   settings: AppSettings;
   isAdmin: boolean | null;
+  updateState: UpdateState | null;
   onUpdate: (partial: Partial<AppSettings>) => Promise<void>;
   onChooseBackupDir: () => Promise<void>;
   onRestartAdmin: () => void;
+  onCheckAppUpdate: () => void;
+  onOpenUpdateModal: () => void;
 }
 
 function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
@@ -27,9 +30,12 @@ function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
 export function SettingsView({
   settings,
   isAdmin,
+  updateState,
   onUpdate,
   onChooseBackupDir,
   onRestartAdmin,
+  onCheckAppUpdate,
+  onOpenUpdateModal,
 }: SettingsViewProps) {
   const { lang, t } = useI18n();
   const isEn = lang === 'en';
@@ -158,6 +164,37 @@ export function SettingsView({
             on={settings.showMicrosoftCoreDrivers}
             onClick={() => onUpdate({ showMicrosoftCoreDrivers: !settings.showMicrosoftCoreDrivers })}
           />
+        </div>
+
+        <div className="setting-row">
+          <div>
+            <div className="setting-title">
+              {isEn ? 'Check for app updates on startup' : 'Açılışta uygulama güncellemelerini kontrol et'}
+            </div>
+            <div className="setting-desc">
+              {isEn
+                ? 'Checks GitHub Releases and Microsoft Store catalog silently in the background.'
+                : 'Arka planda sessizce GitHub Releases ve Microsoft Store kataloğunu kontrol eder.'}
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={updateState?.status === 'checking'}
+              onClick={() => {
+                onCheckAppUpdate();
+                onOpenUpdateModal();
+              }}
+            >
+              <RefreshCw size={13} className={updateState?.status === 'checking' ? 'spin' : ''} />
+              <span>{isEn ? 'Check Now' : 'Kontrol Et'}</span>
+            </button>
+            <Toggle
+              on={settings.autoCheckAppUpdates}
+              onClick={() => onUpdate({ autoCheckAppUpdates: !settings.autoCheckAppUpdates })}
+            />
+          </div>
         </div>
 
         {isAdmin === false && (

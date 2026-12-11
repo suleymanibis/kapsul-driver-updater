@@ -12,11 +12,13 @@ import type {
   OperationProgress,
   RestorePointInfo,
   TelemetrySnapshot,
+  UpdateState,
 } from '@shared/types';
 import { I18nProvider } from './i18n';
 import { TitleBar } from './components/TitleBar';
 import { FloatingDock } from './components/FloatingDock';
 import { CommandPalette } from './components/CommandPalette';
+import { UpdateBanner, UpdateModal } from './components/UpdateBanner';
 import { HomeHub } from './components/HomeHub';
 import { UpdatesView } from './components/UpdatesView';
 import { DriversView } from './components/DriversView';
@@ -42,6 +44,8 @@ const FALLBACK_SETTINGS: AppSettings = {
   ignoredUpdateIds: [],
   scanOnLaunch: true,
   checkUpdatesFrequency: 'manual',
+  autoCheckAppUpdates: true,
+  skippedUpdateVersion: null,
 };
 
 export function App() {
@@ -62,6 +66,9 @@ export function App() {
   const [history, setHistory] = useState<DriverHistoryEntry[]>([]);
 
   const [focusedDriverId, setFocusedDriverId] = useState<string | null>(null);
+  const [updateState, setUpdateState] = useState<UpdateState | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const initDoneRef = useRef(false);
@@ -122,6 +129,14 @@ export function App() {
       setProgress(p.done ? null : p);
     });
 
+    const unsubUpdater = api.updater.onStateChange((nextState) => {
+      setUpdateState(nextState);
+    });
+    api.updater
+      .getState()
+      .then(setUpdateState)
+      .catch(() => {});
+
     api.settings
       .load()
       .then((loaded) => {
@@ -145,6 +160,7 @@ export function App() {
 
     return () => {
       unsubProgress();
+      unsubUpdater();
       window.clearInterval(timer);
     };
   }, [runScan, refreshBackupsAndHistory]);
@@ -382,6 +398,30 @@ export function App() {
     void window.kapsulDriver?.system.restartAsAdmin();
   }, []);
 
+  const handleCheckAppUpdate = useCallback(() => {
+    setUpdateBannerDismissed(false);
+    void window.kapsulDriver?.updater.check({ silent: false }).then(setUpdateState);
+  }, []);
+
+  const handleDownloadAppUpdate = useCallback(() => {
+    void window.kapsulDriver?.updater.download().then(setUpdateState);
+  }, []);
+
+  const handleCancelAppDownload = useCallback(() => {
+    void window.kapsulDriver?.updater.cancelDownload().then(setUpdateState);
+  }, []);
+
+  const handleInstallAppUpdate = useCallback(async () => {
+    const res = await window.kapsulDriver?.updater.install();
+    if (res && !res.ok && res.error) {
+      notify(res.error, 'danger');
+    }
+  }, [notify]);
+
+  const handleSkipAppVersion = useCallback((version: string) => {
+    void window.kapsulDriver?.updater.skipVersion(version).then(setUpdateState);
+  }, []);
+
   return (
     <I18nProvider lang={settings.lang} setLang={handleSetLang}>
       <div className="app-shell">
@@ -393,10 +433,24 @@ export function App() {
           onToggleTheme={handleToggleTheme}
           isAdmin={scan ? scan.hardware.isAdmin : null}
           onRestartAdmin={handleRestartAdmin}
+          updateState={updateState}
+          onOpenUpdateModal={() => setUpdateModalOpen(true)}
         />
 
         <main className={`main-stage ${activeTab === 'home' ? 'home-mode' : ''}`}>
           <div className="stage-container">
+            {updateState && (
+              <UpdateBanner
+                state={updateState}
+                dismissed={updateBannerDismissed}
+                onDismiss={() => setUpdateBannerDismissed(true)}
+                onDownload={handleDownloadAppUpdate}
+                onCancelDownload={handleCancelAppDownload}
+                onInstall={() => void handleInstallAppUpdate()}
+                onOpenModal={() => setUpdateModalOpen(true)}
+                onOpenExternal={handleOpenExternal}
+              />
+            )}
             {activeTab === 'home' && (
               <HomeHub
                 onSelectTab={setActiveTab}
@@ -483,6 +537,7 @@ export function App() {
               <SettingsView
                 settings={settings}
                 isAdmin={scan ? scan.hardware.isAdmin : null}
+                updateState={updateState}
                 onUpdate={handleSaveSettings}
                 onChooseBackupDir={async () => {
                   const chosen = await window.kapsulDriver?.settings.chooseBackupDir();
@@ -492,11 +547,19 @@ export function App() {
                   }
                 }}
                 onRestartAdmin={handleRestartAdmin}
+                onCheckAppUpdate={handleCheckAppUpdate}
+                onOpenUpdateModal={() => setUpdateModalOpen(true)}
               />
             )}
 
             {activeTab === 'about' && (
-              <AboutView onOpenExternal={handleOpenExternal} onOpenTool={handleOpenTool} />
+              <AboutView
+                updateState={updateState}
+                onCheckAppUpdate={handleCheckAppUpdate}
+                onOpenUpdateModal={() => setUpdateModalOpen(true)}
+                onOpenExternal={handleOpenExternal}
+                onOpenTool={handleOpenTool}
+              />
             )}
           </div>
         </main>
@@ -515,6 +578,20 @@ export function App() {
           drivers={scan?.drivers || []}
           updates={scan?.updates || []}
         />
+
+        {updateState && (
+          <UpdateModal
+            open={updateModalOpen}
+            state={updateState}
+            onClose={() => setUpdateModalOpen(false)}
+            onCheck={handleCheckAppUpdate}
+            onDownload={handleDownloadAppUpdate}
+            onCancelDownload={handleCancelAppDownload}
+            onInstall={() => void handleInstallAppUpdate()}
+            onSkipVersion={handleSkipAppVersion}
+            onOpenExternal={handleOpenExternal}
+          />
+        )}
 
         {toast && (
           <div className={`toast-pill ${toast.tone}`} role="status">

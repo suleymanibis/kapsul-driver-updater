@@ -200,6 +200,53 @@ export interface AppSettings {
   ignoredUpdateIds: string[];
   scanOnLaunch: boolean;
   checkUpdatesFrequency: 'manual' | 'daily' | 'weekly';
+  autoCheckAppUpdates: boolean;
+  skippedUpdateVersion: string | null;
+}
+
+export type UpdateInstallMode = 'installer' | 'portable' | 'store';
+export type StoreUpdateAvailability = 'live' | 'pending-certification' | 'unknown';
+export type UpdateStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'up-to-date'
+  | 'downloading'
+  | 'downloaded'
+  | 'installing'
+  | 'error';
+
+export interface UpdateReleaseInfo {
+  version: string;
+  tagName: string;
+  name: string;
+  notes: string;
+  publishedAt: string;
+  releaseUrl: string;
+  assetName: string | null;
+  downloadUrl: string | null;
+  assetSize: number;
+  expectedSha256: string | null;
+  installMode: UpdateInstallMode;
+  storeAvailability?: StoreUpdateAvailability;
+  storeLiveVersion?: string | null;
+}
+
+export interface UpdateState {
+  status: UpdateStatus;
+  currentVersion: string;
+  installMode: UpdateInstallMode;
+  release: UpdateReleaseInfo | null;
+  skippedVersion: string | null;
+  percent: number;
+  downloadedBytes: number;
+  totalBytes: number;
+  bytesPerSec: number;
+  downloadedPath: string | null;
+  verifiedSha256: boolean;
+  pendingStoreVersion: string | null;
+  lastCheckedAt: string | null;
+  errorMessage: string | null;
 }
 
 export interface OperationProgress {

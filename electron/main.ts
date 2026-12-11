@@ -22,6 +22,7 @@ import {
 } from './services/driverBackupService';
 import { StorageService } from './services/storageService';
 import { runPowerShell } from './services/elevatedRunner';
+import { appUpdater } from './services/appUpdater';
 
 let mainWindow: BrowserWindow | null = null;
 let storage: StorageService;
@@ -429,12 +430,24 @@ function registerIpcHandlers() {
 
   // Safe external links & Windows system utilities
   ipcMain.handle('shell:openExternal', async (_ev, url: string) => {
-    if (typeof url !== 'string' || !/^https:\/\//i.test(url)) {
+    if (typeof url !== 'string' || !/^(https:\/\/|ms-windows-store:\/\/)/i.test(url)) {
       return false;
     }
     await shell.openExternal(url);
     return true;
   });
+
+  // In-app updater (GitHub Releases + Microsoft Store dual-source)
+  ipcMain.handle('updater:getState', () => appUpdater.getState());
+  ipcMain.handle('updater:check', (_ev, opts?: { silent?: boolean }) =>
+    appUpdater.checkForUpdates(opts),
+  );
+  ipcMain.handle('updater:download', () => appUpdater.downloadUpdate());
+  ipcMain.handle('updater:cancelDownload', () => appUpdater.cancelDownload());
+  ipcMain.handle('updater:install', () => appUpdater.installUpdate());
+  ipcMain.handle('updater:skipVersion', (_ev, version: string | null) =>
+    appUpdater.skipVersion(version),
+  );
 
   ipcMain.handle('system:openTool', async (_ev, tool: 'devmgmt' | 'windowsupdate' | 'rstrui') => {
     if (tool === 'devmgmt') {
@@ -465,8 +478,34 @@ function registerIpcHandlers() {
 
 app.whenReady().then(async () => {
   storage = new StorageService(app.getPath('userData'));
+  const settings = await storage.loadSettings();
+
+  appUpdater.init({
+    currentVersion: app.getVersion(),
+    skippedVersion: settings.skippedUpdateVersion,
+    installDir: path.dirname(process.execPath),
+    onPersistSkippedVersion: async (ver) => {
+      await storage.saveSettings({ skippedUpdateVersion: ver });
+    },
+    onQuitForInstall: () => {
+      app.quit();
+    },
+  });
+
+  appUpdater.onStateChange((state) => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:stateChange', state);
+    }
+  });
+
   registerIpcHandlers();
   await createMainWindow();
+
+  if (settings.autoCheckAppUpdates) {
+    setTimeout(() => {
+      void appUpdater.checkForUpdates({ silent: true }).catch(() => {});
+    }, 4500);
+  }
 });
 
 app.on('window-all-closed', () => {
